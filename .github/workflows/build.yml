@@ -17,7 +17,7 @@ on:
           - k2p-ap
         default: n60pro
       use_cache:
-        description: Restore and publish GitHub build caches
+        description: Restore existing GitHub build caches
         type: boolean
         default: false
   workflow_call:
@@ -27,7 +27,7 @@ on:
         required: true
         type: string
       use_cache:
-        description: Restore and publish GitHub build caches
+        description: Restore existing GitHub build caches
         type: boolean
         default: false
       upstream:
@@ -63,11 +63,10 @@ jobs:
     name: Publish caches for ${{ inputs.device }}${{ inputs.validation }}
     needs: build
     if: >-
-      inputs.use_cache &&
-      needs.build.outputs.staged_cache != '' &&
+      needs.build.result == 'success' &&
       github.repository == 'codercaizh/openwrt_package' &&
       github.ref == 'refs/heads/immortalwrt-master' &&
-      contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) &&
+      contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) &&
       vars.OWRT_DISABLE_V3_CACHE != '1'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
@@ -79,17 +78,25 @@ jobs:
       queue: max
     env:
       GH_TOKEN: ${{ github.token }}
+      CACHE_ARTIFACT_ID: ${{ needs.build.outputs.staged_cache }}
       OWRT_CACHE_BUDGET_MIB: ${{ vars.OWRT_CACHE_BUDGET_MIB }}
     steps:
+      - name: Report no new eligible cache layers
+        if: env.CACHE_ARTIFACT_ID == ''
+        run: echo "No new eligible cache layers to publish."
+
       - uses: actions/checkout@v4
+        if: env.CACHE_ARTIFACT_ID != ''
         with:
           persist-credentials: false
 
       - uses: actions/setup-python@v5
+        if: env.CACHE_ARTIFACT_ID != ''
         with:
           python-version: "3.11"
 
       - name: Download validated cache archives
+        if: env.CACHE_ARTIFACT_ID != ''
         uses: actions/download-artifact@v4
         with:
           artifact-ids: ${{ needs.build.outputs.staged_cache }}
@@ -97,6 +104,7 @@ jobs:
           merge-multiple: true
 
       - name: Check downloaded cache bundle
+        if: env.CACHE_ARTIFACT_ID != ''
         id: check-bundle
         shell: bash
         run: |
@@ -108,6 +116,7 @@ jobs:
           fi
 
       - name: Publish device toolchain
+        if: env.CACHE_ARTIFACT_ID != ''
         uses: ./.github/actions/owrt-cache-save
         with:
           family: toolchain
@@ -131,6 +140,5 @@ jobs:
           family: source
 
       - name: Remove temporary cache archives
-        env:
-          CACHE_ARTIFACT_ID: ${{ needs.build.outputs.staged_cache }}
+        if: env.CACHE_ARTIFACT_ID != ''
         run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$CACHE_ARTIFACT_ID"

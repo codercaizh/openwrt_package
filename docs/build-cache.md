@@ -48,6 +48,6 @@ Host 在 `tools/` 和公共构建输入一致、Host 相关 Kconfig 一致时复
 
 `Config Review Build` 可通过提交消息中的 `[verify n60pro cache]` 运行两轮独立的 N60 Pro 构建。它使用同一 builder、upstream 和 feeds pins，第一轮成功后才启动第二轮。日常可用 `OpenWrt Build` 工作流手动构建 N60 Pro。诊断证据包含 `CACHE_BASELINE`、各层 `CACHE_RESTORE`、`CACHE_CHECK`、`CACHE_STAMPS` 和 `CACHE_MAKE`。比对 LLVM C/C++ 编译计数、stamp、下载和编译耗时，以及工具链实际重编证据。
 
-在 GitHub Actions 手动运行 `OpenWrt Build`（单设备）或 `Daily Firmware Matrix`（全设备）时，`use_cache` 默认不勾选。关闭时不恢复或写入 GitHub Actions 构建缓存，照常上传固件与构建日志；勾选后才恢复、按原规则校验并发布缓存。每天 23:00（北京时间）的定时矩阵固定不使用缓存。原有的专用双轮缓存验证仍显式启用缓存。
+在 GitHub Actions 手动运行 `OpenWrt Build`（单设备）或 `Daily Firmware Matrix`（全设备）时，`use_cache` 默认不勾选。它只控制是否恢复旧缓存。每天 23:00（北京时间）的定时矩阵固定不恢复旧缓存。两种模式均在编译成功后进入缓存发布流程；只有通过校验的新缓存层才写入。相同键已存在、没有新缓存层或构建版本过旧时会按原规则跳过。原有的专用双轮缓存验证仍显式启用缓存。
 
 紧急停用 v3 可将仓库变量 `OWRT_DISABLE_V3_CACHE` 设为 `1`，工作流将使用普通构建入口。需要恢复旧版 GitHub 缓存行为时，可回滚本代码提交并使用原有的 v1/v2 Key。以上操作无需删除缓存对象。

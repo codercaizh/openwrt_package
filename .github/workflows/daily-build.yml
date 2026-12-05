@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       use_cache:
-        description: Restore and publish GitHub build caches
+        description: Restore existing GitHub build caches
         type: boolean
         default: false
 

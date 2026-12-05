@@ -58,7 +58,7 @@ def test_build_workflow_shares_host_tools_and_keeps_target_toolchains_device_sco
     assert {catalog.source_for(device).branch for device in catalog.devices.values()} == {"master"}
 
 
-def test_github_actions_build_cache_is_opt_in() -> None:
+def test_github_actions_only_cache_restore_is_opt_in() -> None:
     workflows = ROOT / ".github/workflows"
     daily = (workflows / "daily-build.yml").read_text()
     dispatch = (workflows / "build.yml").read_text()
@@ -67,7 +67,7 @@ def test_github_actions_build_cache_is_opt_in() -> None:
 
     cache_input = (
         "      use_cache:\n"
-        "        description: Restore and publish GitHub build caches\n"
+        "        description: Restore existing GitHub build caches\n"
         "        type: boolean\n"
         "        default: false\n"
     )
@@ -76,12 +76,18 @@ def test_github_actions_build_cache_is_opt_in() -> None:
     assert firmware.count(cache_input) == 1
     assert "use_cache: ${{ github.event_name == 'workflow_dispatch' && inputs.use_cache }}" in daily
     assert "use_cache: ${{ inputs.use_cache }}" in dispatch
-    assert "OWRT_ACTIVE_CACHE: ${{ inputs.use_cache &&" in firmware
-    assert "github.event_name == 'schedule'" not in firmware
-    assert "    if: >-\n      inputs.use_cache &&" in dispatch
-    assert '"schedule"' not in dispatch
+    assert "OWRT_RESTORE_CACHE: ${{ inputs.use_cache }}" in firmware
+    assert "github.event_name == 'schedule'" in firmware
+    publish = dispatch.split("  publish:\n", 1)[1]
+    assert "inputs.use_cache" not in publish
+    assert "needs.build.result == 'success'" in publish
+    assert '"schedule"' in publish
+    assert "Report no new eligible cache layers" in publish
     for step in firmware.split("      - ")[1:]:
-        if "uses: actions/cache/restore@" in step or "id: cache-stage" in step or "id: cache-bundle" in step:
+        if "uses: actions/cache/restore@" in step:
+            assert "env.OWRT_RESTORE_CACHE == 'true'" in step
+        if any(label in step for label in ("id: plan", "id: cache-stage", "id: cache-bundle")):
             assert "env.OWRT_ACTIVE_CACHE == 'true'" in step
+            assert "env.OWRT_RESTORE_CACHE" not in step
     assert 'else\n            ./owrt build "$OWRT_DEVICE"' in firmware
     assert review.count("      use_cache: true") == 2

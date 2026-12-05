@@ -494,3 +494,43 @@ def test_audit_only_confirms_nonempty_upload(tmp_path: Path, monkeypatch):
     assert not cache.audit("host", key)
     monkeypatch.setattr(ci, "inventory", lambda _: [{"id": 9, "key": key, "ref": ci.REF, "size_in_bytes": 100}])
     assert cache.audit("host", key)
+
+
+@pytest.mark.parametrize("restore_enabled", [False, True])
+def test_cache_plan_keeps_publish_provenance_without_requiring_restore(
+    tmp_path: Path, monkeypatch, restore_enabled: bool
+):
+    builder = "a" * 40
+    upstream = "b" * 40
+    pins = {"packages": "c" * 40}
+    monkeypatch.setattr(ci, "trusted", lambda: True)
+    monkeypatch.setattr(ci, "git_head", lambda *_: upstream)
+    monkeypatch.setattr(ci, "feed_pins", lambda _: pins)
+    monkeypatch.setenv("GITHUB_SHA", builder)
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    monkeypatch.setenv("OWRT_RESTORE_CACHE", str(restore_enabled).lower())
+    cache = ci.Cache(tmp_path)
+    selected = []
+
+    def choose(family, plan, *, fallback):
+        selected.append(family)
+        return family + "-key"
+
+    monkeypatch.setattr(cache, "choose", choose)
+    cache.create_plan("n60pro")
+    plan = cache.plan
+    assert plan["version"] == {"builder": builder, "upstream": upstream}
+    assert plan["pins"] == pins
+    assert plan["restore_enabled"] is restore_enabled
+    assert set(plan["identities"]) == {"source", "dl"}
+    assert selected == (["source", "dl"] if restore_enabled else [])
+    assert plan["keys"] == {
+        family: family + "-key" if restore_enabled else "" for family in ("source", "dl")
+    }
+    if not restore_enabled:
+        # An archive unexpectedly left in the workspace is not read either.
+        archive = cache.archive("source")
+        archive.write_bytes(b"must remain unread")
+        plan["keys"]["source"] = "unexpected-key"
+        assert cache.restore("source", plan, tmp_path / "source", None) is None
+        assert archive.read_bytes() == b"must remain unread"

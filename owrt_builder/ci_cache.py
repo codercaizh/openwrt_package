@@ -261,9 +261,10 @@ class Cache:
                 "source": digest([source.id, upstream, pins, prep, patch_fingerprint(source.id)]),
             },
         }
+        plan["restore_enabled"] = os.environ.get("OWRT_RESTORE_CACHE", "true") == "true"
         plan["keys"] = {
-            "source": self.choose("source", plan, fallback=True),
-            "dl": self.choose("dl", plan, fallback=True),
+            family: self.choose(family, plan, fallback=True) if plan["restore_enabled"] else ""
+            for family in ("source", "dl")
         }
         save(self.plan_path, plan)
         self.report_keys(plan, "source", "dl")
@@ -302,7 +303,7 @@ class Cache:
 
     def restore(self, family: str, plan: dict, root: Path, verify) -> dict | None:
         key = plan["keys"].get(family)
-        if not key or not self.archive(family).exists():
+        if not plan.get("restore_enabled", True) or not key or not self.archive(family).exists():
             return None
         restored = None
         try:
@@ -392,7 +393,7 @@ class Cache:
         source = prepared.path
 
         dl_metadata = self.restore("dl", plan, self.dl, verify_downloads)
-        if not dl_metadata:
+        if not dl_metadata and plan.get("restore_enabled", True):
             self.legacy_llvm(source)
         stage_download_seeds(source, self.dl)
         plan["download_baseline"] = dl_metadata["downloads"] if dl_metadata else {}
