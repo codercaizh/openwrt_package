@@ -67,6 +67,7 @@ jobs:
     with:
       device: n60pro
       validation: -cold
+      use_cache: true
 
   cache-warm:
     if: needs.cache-cold.outputs.upstream != '' && needs.cache-cold.outputs.feed_pins != ''
@@ -78,5 +79,6 @@ jobs:
     with:
       device: n60pro
       validation: -warm
+      use_cache: true
       upstream: ${{ needs.cache-cold.outputs.upstream }}
       feed_pins: ${{ needs.cache-cold.outputs.feed_pins }}

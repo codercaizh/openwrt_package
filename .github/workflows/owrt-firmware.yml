@@ -7,6 +7,10 @@ on:
         description: Supported device key or alias
         required: true
         type: string
+      use_cache:
+        description: Restore and publish GitHub build caches
+        type: boolean
+        default: false
       upstream:
         description: Upstream commit from the first validation runner
         type: string
@@ -39,7 +43,7 @@ jobs:
       feed_pins: ${{ steps.plan.outputs.feed_pins }}
     env:
       OWRT_DEVICE: ${{ inputs.device }}
-      OWRT_ACTIVE_CACHE: ${{ github.repository == 'codercaizh/openwrt_package' && github.ref == 'refs/heads/immortalwrt-master' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event_name == 'push') && vars.OWRT_DISABLE_V3_CACHE != '1' }}
+      OWRT_ACTIVE_CACHE: ${{ inputs.use_cache && github.repository == 'codercaizh/openwrt_package' && github.ref == 'refs/heads/immortalwrt-master' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && vars.OWRT_DISABLE_V3_CACHE != '1' }}
     steps:
       - name: Check out builder
         uses: actions/checkout@v4
@@ -61,7 +65,7 @@ jobs:
         run: python -m owrt_builder.ci_cache plan "$OWRT_DEVICE" "$PINNED_UPSTREAM"
 
       - name: Restore source workspace
-        if: steps.plan.outputs.source != ''
+        if: env.OWRT_ACTIVE_CACHE == 'true' && steps.plan.outputs.source != ''
         uses: actions/cache/restore@v4
         with:
           path: .owrt/cache/transfer/source.tar.zst
@@ -69,7 +73,7 @@ jobs:
 
       - name: Restore shared downloads
         id: downloads
-        if: steps.plan.outputs.dl != ''
+        if: env.OWRT_ACTIVE_CACHE == 'true' && steps.plan.outputs.dl != ''
         uses: actions/cache/restore@v4
         with:
           path: .owrt/cache/transfer/dl.tar.zst
@@ -96,14 +100,14 @@ jobs:
         run: python -m owrt_builder.ci_cache compiler-keys
 
       - name: Restore shared Host tools
-        if: steps.compiler.outputs.host != ''
+        if: env.OWRT_ACTIVE_CACHE == 'true' && steps.compiler.outputs.host != ''
         uses: actions/cache/restore@v4
         with:
           path: .owrt/cache/transfer/host.tar.zst
           key: ${{ steps.compiler.outputs.host }}
 
       - name: Restore device toolchain and host packages
-        if: steps.compiler.outputs.toolchain != ''
+        if: env.OWRT_ACTIVE_CACHE == 'true' && steps.compiler.outputs.toolchain != ''
         uses: actions/cache/restore@v4
         with:
           path: .owrt/cache/transfer/toolchain.tar.zst
@@ -157,7 +161,7 @@ jobs:
           retention-days: 7
 
       - name: Verify the second N60 Pro build reused its compiler state
-        if: inputs.validation == '-warm'
+        if: env.OWRT_ACTIVE_CACHE == 'true' && inputs.validation == '-warm'
         run: python -m owrt_builder.ci_cache verify-warm
 
       - name: Stage eligible cache archives
@@ -174,7 +178,7 @@ jobs:
 
       - name: Hand off cache archives to the publisher
         id: cache-bundle
-        if: steps.cache-stage.outputs.ready == 'true'
+        if: env.OWRT_ACTIVE_CACHE == 'true' && steps.cache-stage.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: openwrt-cache-stage-${{ github.run_attempt }}-${{ inputs.device }}${{ inputs.validation }}

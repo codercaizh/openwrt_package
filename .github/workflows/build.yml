@@ -16,12 +16,20 @@ on:
           - k2p
           - k2p-ap
         default: n60pro
+      use_cache:
+        description: Restore and publish GitHub build caches
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       device:
         description: Supported device key or alias
         required: true
         type: string
+      use_cache:
+        description: Restore and publish GitHub build caches
+        type: boolean
+        default: false
       upstream:
         description: Upstream commit from the first validation runner
         type: string
@@ -46,6 +54,7 @@ jobs:
     uses: ./.github/workflows/owrt-firmware.yml
     with:
       device: ${{ inputs.device }}
+      use_cache: ${{ inputs.use_cache }}
       upstream: ${{ inputs.upstream }}
       feed_pins: ${{ inputs.feed_pins }}
       validation: ${{ inputs.validation }}
@@ -54,10 +63,11 @@ jobs:
     name: Publish caches for ${{ inputs.device }}${{ inputs.validation }}
     needs: build
     if: >-
+      inputs.use_cache &&
       needs.build.outputs.staged_cache != '' &&
       github.repository == 'codercaizh/openwrt_package' &&
       github.ref == 'refs/heads/immortalwrt-master' &&
-      contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) &&
+      contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) &&
       vars.OWRT_DISABLE_V3_CACHE != '1'
     runs-on: ubuntu-22.04
     timeout-minutes: 30

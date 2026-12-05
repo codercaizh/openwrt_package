@@ -56,3 +56,32 @@ def test_build_workflow_shares_host_tools_and_keeps_target_toolchains_device_sco
     assert "needs.cache-cold.outputs.feed_pins" in validation
     catalog = load_catalog(ROOT / "configs/devices.toml")
     assert {catalog.source_for(device).branch for device in catalog.devices.values()} == {"master"}
+
+
+def test_github_actions_build_cache_is_opt_in() -> None:
+    workflows = ROOT / ".github/workflows"
+    daily = (workflows / "daily-build.yml").read_text()
+    dispatch = (workflows / "build.yml").read_text()
+    firmware = (workflows / "owrt-firmware.yml").read_text()
+    review = (workflows / "config-review-build.yml").read_text()
+
+    cache_input = (
+        "      use_cache:\n"
+        "        description: Restore and publish GitHub build caches\n"
+        "        type: boolean\n"
+        "        default: false\n"
+    )
+    assert daily.count(cache_input) == 1
+    assert dispatch.count(cache_input) == 2  # Manual and reusable entry points
+    assert firmware.count(cache_input) == 1
+    assert "use_cache: ${{ github.event_name == 'workflow_dispatch' && inputs.use_cache }}" in daily
+    assert "use_cache: ${{ inputs.use_cache }}" in dispatch
+    assert "OWRT_ACTIVE_CACHE: ${{ inputs.use_cache &&" in firmware
+    assert "github.event_name == 'schedule'" not in firmware
+    assert "    if: >-\n      inputs.use_cache &&" in dispatch
+    assert '"schedule"' not in dispatch
+    for step in firmware.split("      - ")[1:]:
+        if "uses: actions/cache/restore@" in step or "id: cache-stage" in step or "id: cache-bundle" in step:
+            assert "env.OWRT_ACTIVE_CACHE == 'true'" in step
+    assert 'else\n            ./owrt build "$OWRT_DEVICE"' in firmware
+    assert review.count("      use_cache: true") == 2

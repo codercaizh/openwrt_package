@@ -5,6 +5,11 @@ on:
     # GitHub cron is UTC: 15:00 UTC = 23:00 Beijing time.
     - cron: "0 15 * * *"
   workflow_dispatch:
+    inputs:
+      use_cache:
+        description: Restore and publish GitHub build caches
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,3 +30,4 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       device: ${{ matrix.device }}
+      use_cache: ${{ github.event_name == 'workflow_dispatch' && inputs.use_cache }}
