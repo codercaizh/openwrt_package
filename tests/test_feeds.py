@@ -87,7 +87,7 @@ def test_tailscale_recipe_tracks_upstream() -> None:
     assert community.source_subdir == "applications/luci-app-tailscale-community"
     assert community.clone_destination == "staging/upstream/openwrt-luci"
     assert community.commit is None
-    assert all(feed.commit is None for feed in FEED_SPECS if feed != tailscale)
+    assert all(feed.commit is None for feed in FEED_SPECS if feed.name != "nikki-upstream")
 
 
 def test_tailscale_override_removes_legacy_feed_links(tmp_path: Path) -> None:
@@ -284,5 +284,10 @@ def test_plugin_repos_are_upstream_not_immortalwrt_bundled() -> None:
     assert selected["lucky-upstream"].url == "https://github.com/gdy666/luci-app-lucky.git"
     assert selected["pushbot-upstream"].url == "https://github.com/zzsj0928/luci-app-pushbot.git"
     assert selected["passwall-luci"].url == "https://github.com/Openwrt-Passwall/openwrt-passwall.git"
+    nikki = selected["nikki-upstream"]
+    assert nikki.url == "https://github.com/nikkinikki-org/OpenWrt-nikki.git"
+    assert nikki.destination == "package/nikki-upstream"
+    assert nikki.commit == "2f47af550bc2562f103b4966f494e456b0e0b931"
+    assert {"nikki", "luci-app-nikki", "mihomo-meta"} <= set(CUSTOM_PACKAGE_OVERRIDES[nikki.name])
     assert selected["frp-upstream"].source_subdir == "net/frp"
     assert selected["frpc-luci-upstream"].source_subdir == "applications/luci-app-frpc"

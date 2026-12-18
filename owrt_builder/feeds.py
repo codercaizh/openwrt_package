@@ -102,6 +102,13 @@ FEED_SPECS: tuple[FeedSpec, ...] = (
         "https://github.com/Openwrt-Passwall/openwrt-passwall.git",
         "package/passwall-luci",
     ),
+    # Official Nikki v1.27.0, shipping stable Mihomo v1.19.35.
+    FeedSpec(
+        "nikki-upstream",
+        "https://github.com/nikkinikki-org/OpenWrt-nikki.git",
+        "package/nikki-upstream",
+        commit="2f47af550bc2562f103b4966f494e456b0e0b931",
+    ),
     # Restore the original builder's Go upgrade path.  This branch follows
     # current Go 1.27 patches instead of ImmortalWrt 25.12's Go 1.26 default.
     FeedSpec(
@@ -195,6 +202,7 @@ PASSWALL_CORE_PACKAGES: tuple[str, ...] = (
 # intentionally not listed: they are the selected source and must remain.
 CUSTOM_PACKAGE_OVERRIDES: Mapping[str, tuple[str, ...]] = {
     "passwall-luci": ("luci-app-passwall",),
+    "nikki-upstream": ("nikki", "luci-app-nikki", "mihomo-meta", "mihomo-alpha"),
     "rtp2httpd": ("rtp2httpd", "luci-app-rtp2httpd"),
     # Keep the official ``tailscale`` and ``luci-app-tailscale-community``
     # links.  Only the legacy LuCI app can shadow the current official app.
