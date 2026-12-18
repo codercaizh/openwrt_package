@@ -109,6 +109,25 @@ FEED_SPECS: tuple[FeedSpec, ...] = (
         "package/nikki-upstream",
         commit="2f47af550bc2562f103b4966f494e456b0e0b931",
     ),
+    # Use the dae project's own LuCI frontend, not the ImmortalWrt variant
+    # that depends on the optional GeoIP/GeoSite databases. The dae core
+    # itself comes from the existing ImmortalWrt packages feed.
+    FeedSpec(
+        "dae-universe-luci",
+        "https://github.com/daeuniverse/openwrt-packages.git",
+        "package/dae-universe/luci-app-dae",
+        source_subdir="luci-app-dae",
+        clone_destination="staging/upstream/dae-luci",
+        commit="2feceaca37f9f54754a95a574a86220f508854ac",
+    ),
+    FeedSpec(
+        "dae-universe-luci-lib",
+        "https://github.com/daeuniverse/openwrt-packages.git",
+        "package/dae-universe/luci-lib-daeuniverse",
+        source_subdir="luci-lib-daeuniverse",
+        clone_destination="staging/upstream/dae-luci-lib",
+        commit="2feceaca37f9f54754a95a574a86220f508854ac",
+    ),
     # Restore the original builder's Go upgrade path.  This branch follows
     # current Go 1.27 patches instead of ImmortalWrt 25.12's Go 1.26 default.
     FeedSpec(
@@ -203,6 +222,8 @@ PASSWALL_CORE_PACKAGES: tuple[str, ...] = (
 CUSTOM_PACKAGE_OVERRIDES: Mapping[str, tuple[str, ...]] = {
     "passwall-luci": ("luci-app-passwall",),
     "nikki-upstream": ("nikki", "luci-app-nikki", "mihomo-meta", "mihomo-alpha"),
+    "dae-universe-luci": ("luci-app-dae",),
+    "dae-universe-luci-lib": ("luci-lib-daeuniverse",),
     "rtp2httpd": ("rtp2httpd", "luci-app-rtp2httpd"),
     # Keep the official ``tailscale`` and ``luci-app-tailscale-community``
     # links.  Only the legacy LuCI app can shadow the current official app.
