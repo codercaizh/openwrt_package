@@ -133,3 +133,22 @@ def test_feed_preparation_records_release_commit_alongside_recipe_commit(tmp_pat
     assert len(commits["openwrt-packages-tailscale"]) == 40
     assert "PKG_VERSION:=1.104.4" in (root / "feeds/packages/net/tailscale/Makefile").read_text()
     assert not (root / "staging/upstream/packages").exists()
+
+
+def test_dae_recipe_uses_pinned_arm64_binary_without_geo_data(tmp_path):
+    from owrt_builder.upstream_versions import install_dae_arm64_recipe
+
+    package = tmp_path / "feeds/packages/net/dae"
+    (package / "files").mkdir(parents=True)
+    (package / "Makefile").write_text("PKG_VERSION:=2.0.0\n")
+    for name in ("dae.init", "dae.config", "dae.uci-defaults"):
+        (package / "files" / name).touch()
+    install_dae_arm64_recipe(tmp_path)
+    recipe = (package / "Makefile").read_text()
+    assert "PKG_VERSION:=2.1.3" in recipe
+    assert "PKG_SOURCE_URL_FILE:=dae-linux-arm64.zip" in recipe
+    assert "PKG_HASH:=b2c2bf2508d4fe07c43cc80ec6c73ea47cb5acf5ab93175c45320e09d2e1073c" in recipe
+    assert "DEPENDS:=@aarch64" in recipe
+    assert "dae-linux-arm64 example.dae -d" in recipe
+    assert "geoip" not in recipe and "geosite" not in recipe
+    assert "90-dae-autostart" in recipe

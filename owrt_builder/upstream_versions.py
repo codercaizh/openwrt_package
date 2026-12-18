@@ -157,3 +157,62 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+# dae's official Linux release ships a static ARM64 binary together with example
+# config and Geo DBs. Package only the executable and config for this target.
+_DAE_ARM64_RECIPE = """\
+include $(TOPDIR)/rules.mk
+
+PKG_NAME:=dae
+PKG_VERSION:=2.1.3
+PKG_RELEASE:=1
+PKG_SOURCE:=dae-$(PKG_VERSION)-linux-arm64.zip
+PKG_SOURCE_URL:=https://github.com/daeuniverse/dae/releases/download/v$(PKG_VERSION)/
+PKG_SOURCE_URL_FILE:=dae-linux-arm64.zip
+PKG_HASH:=b2c2bf2508d4fe07c43cc80ec6c73ea47cb5acf5ab93175c45320e09d2e1073c
+PKG_LICENSE:=AGPL-3.0-only
+
+include $(INCLUDE_DIR)/package.mk
+
+define Package/dae
+  SECTION:=net
+  CATEGORY:=Network
+  TITLE:=eBPF-based transparent proxy
+  URL:=https://github.com/daeuniverse/dae
+  DEPENDS:=@aarch64 +ca-bundle +jsonfilter +kmod-sched-core +kmod-sched-bpf +kmod-veth +kmod-xdp-sockets-diag
+endef
+
+define Build/Prepare
+\tmkdir -p $(PKG_BUILD_DIR)
+\tunzip -oq $(DL_DIR)/$(PKG_SOURCE) dae-linux-arm64 example.dae -d $(PKG_BUILD_DIR)
+endef
+
+define Build/Compile
+endef
+
+define Package/dae/conffiles
+/etc/config/dae
+/etc/dae/config.dae
+endef
+
+define Package/dae/install
+\t$(INSTALL_DIR) $(1)/usr/bin $(1)/etc/init.d $(1)/etc/config $(1)/etc/dae
+\t$(INSTALL_BIN) $(PKG_BUILD_DIR)/dae-linux-arm64 $(1)/usr/bin/dae
+\t$(INSTALL_BIN) ./files/dae.init $(1)/etc/init.d/dae
+\t$(INSTALL_CONF) ./files/dae.config $(1)/etc/config/dae
+\t$(INSTALL_CONF) $(PKG_BUILD_DIR)/example.dae $(1)/etc/dae/config.dae
+\t$(INSTALL_DIR) $(1)/etc/uci-defaults
+\t$(INSTALL_BIN) ./files/dae.uci-defaults $(1)/etc/uci-defaults/90-dae-autostart
+endef
+
+$(eval $(call BuildPackage,dae))
+"""
+
+
+def install_dae_arm64_recipe(source_root: Path) -> None:
+    package = source_root / "feeds/packages/net/dae"
+    for filename in ("Makefile", "files/dae.init", "files/dae.config", "files/dae.uci-defaults"):
+        if not (package / filename).is_file():
+            raise UpstreamVersionError(f"missing official dae packaging file: {filename}")
+    (package / "Makefile").write_text(_DAE_ARM64_RECIPE, encoding="utf-8")

@@ -109,9 +109,16 @@ FEED_SPECS: tuple[FeedSpec, ...] = (
         "package/nikki-upstream",
         commit="2f47af550bc2562f103b4966f494e456b0e0b931",
     ),
-    # Use the dae project's own LuCI frontend, not the ImmortalWrt variant
-    # that depends on the optional GeoIP/GeoSite databases. The dae core
-    # itself comes from the existing ImmortalWrt packages feed.
+    # Use dae's official OpenWrt service and LuCI. Select the official ARM64
+    # binary below so the flash image does not need either optional Geo DB.
+    FeedSpec(
+        "dae-universe-core",
+        "https://github.com/daeuniverse/openwrt-packages.git",
+        "feeds/packages/net/dae",
+        source_subdir="dae",
+        clone_destination="staging/upstream/dae-core",
+        commit="2feceaca37f9f54754a95a574a86220f508854ac",
+    ),
     FeedSpec(
         "dae-universe-luci",
         "https://github.com/daeuniverse/openwrt-packages.git",
@@ -793,6 +800,11 @@ def prepare_feeds_sync(
                 upstream_clone_destinations.append(
                     _safe_destination(root, feed.clone_destination)
                 )
+        if any(feed.name == "dae-universe-core" for feed in feed_specs):
+            from .upstream_versions import install_dae_arm64_recipe
+
+            install_dae_arm64_recipe(root)
+            _emit(status, "feed", "Using dae v2.1.3 official ARM64 binary with optional Geo DBs")
         if any(feed.name == "openwrt-packages-tailscale" for feed in feed_specs):
             from .upstream_versions import sync_latest_tailscale
 

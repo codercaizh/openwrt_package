@@ -56,7 +56,8 @@ StatusCallback = Callable[[Mapping[str, Any]], None]
 # Version 17 switches all device targets to ImmortalWrt master.
 # Version 18 removes obsolete Linux 6.12 backport assets from this active branch;
 # only the MediaTek Linux 6.18 PPE fix bundle remains.
-PREPARATION_VERSION = 18
+# Version 19 uses the pinned official dae release with OpenWrt integration.
+PREPARATION_VERSION = 19
 _GENERATED_TREE_NAMES = ("build_dir", "staging_dir", "tmp", "dl", "logs", "bin")
 
 
