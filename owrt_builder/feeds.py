@@ -115,7 +115,7 @@ FEED_SPECS: tuple[FeedSpec, ...] = (
     FeedSpec(
         "dae-universe-luci",
         "https://github.com/daeuniverse/openwrt-packages.git",
-        "package/dae-universe/luci-app-dae",
+        "feeds/luci/applications/luci-app-dae",
         source_subdir="luci-app-dae",
         clone_destination="staging/upstream/dae-luci",
         commit="2feceaca37f9f54754a95a574a86220f508854ac",
@@ -123,7 +123,7 @@ FEED_SPECS: tuple[FeedSpec, ...] = (
     FeedSpec(
         "dae-universe-luci-lib",
         "https://github.com/daeuniverse/openwrt-packages.git",
-        "package/dae-universe/luci-lib-daeuniverse",
+        "feeds/luci/libs/luci-lib-daeuniverse",
         source_subdir="luci-lib-daeuniverse",
         clone_destination="staging/upstream/dae-luci-lib",
         commit="2feceaca37f9f54754a95a574a86220f508854ac",
@@ -222,8 +222,6 @@ PASSWALL_CORE_PACKAGES: tuple[str, ...] = (
 CUSTOM_PACKAGE_OVERRIDES: Mapping[str, tuple[str, ...]] = {
     "passwall-luci": ("luci-app-passwall",),
     "nikki-upstream": ("nikki", "luci-app-nikki", "mihomo-meta", "mihomo-alpha"),
-    "dae-universe-luci": ("luci-app-dae",),
-    "dae-universe-luci-lib": ("luci-lib-daeuniverse",),
     "rtp2httpd": ("rtp2httpd", "luci-app-rtp2httpd"),
     # Keep the official ``tailscale`` and ``luci-app-tailscale-community``
     # links.  Only the legacy LuCI app can shadow the current official app.

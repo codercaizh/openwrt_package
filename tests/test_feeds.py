@@ -87,7 +87,25 @@ def test_tailscale_recipe_tracks_upstream() -> None:
     assert community.source_subdir == "applications/luci-app-tailscale-community"
     assert community.clone_destination == "staging/upstream/openwrt-luci"
     assert community.commit is None
-    assert all(feed.commit is None for feed in FEED_SPECS if feed.name != "nikki-upstream")
+
+
+def test_dae_luci_syncs_pinned_upstream_packages(tmp_path: Path) -> None:
+    feeds = {feed.name: feed for feed in FEED_SPECS}
+    expected = {
+        "dae-universe-luci": ("applications", "luci-app-dae"),
+        "dae-universe-luci-lib": ("libs", "luci-lib-daeuniverse"),
+    }
+    for name, (kind, package) in expected.items():
+        feed = feeds[name]
+        assert feed.url == "https://github.com/daeuniverse/openwrt-packages.git"
+        assert feed.commit == "2feceaca37f9f54754a95a574a86220f508854ac"
+        assert feed.source_subdir == package
+        assert feed.destination == f"feeds/luci/{kind}/{package}"
+        destination = tmp_path / feed.destination
+        destination.mkdir(parents=True)
+        _remove_custom_conflicts(tmp_path, None)
+        _ensure_synced_feed_links(tmp_path, [feed])
+        assert (tmp_path / "package" / "feeds" / "luci" / package).resolve() == destination
 
 
 def test_tailscale_override_removes_legacy_feed_links(tmp_path: Path) -> None:
