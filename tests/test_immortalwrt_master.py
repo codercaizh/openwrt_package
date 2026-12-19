@@ -32,8 +32,28 @@ def test_pushbot_in_arm_and_router_configs() -> None:
     for name in ("armv8", "n60pro", "360t7"):
         config = (ROOT / "configs" / f"{name}.config").read_text()
         assert "CONFIG_PACKAGE_luci-app-pushbot=y" in config
+
+
+def test_passwall_firewall_mode_on_other_profiles() -> None:
+    for name in ("armv8", "360t7"):
+        config = (ROOT / "configs" / f"{name}.config").read_text()
         assert "CONFIG_PACKAGE_luci-app-passwall_Nftables_Transparent_Proxy=y" in config
         assert "CONFIG_PACKAGE_luci-app-passwall_Iptables_Transparent_Proxy=y" not in config
+
+
+def test_n60pro_bundles_nikki_without_optional_proxy_packages() -> None:
+    from owrt_builder.configuration import compose_fragment, parse_config
+
+    data = parse_config(compose_fragment(ROOT / "configs/n60pro.config"))
+    for package in ("nikki", "luci-app-nikki", "mihomo-meta"):
+        assert data[f"CONFIG_PACKAGE_{package}"] == "y"
+    for package in (
+        "luci-app-passwall", "xray-core", "geoview", "chinadns-ng",
+        "dae", "luci-app-dae", "luci-lib-daeuniverse",
+    ):
+        assert data[f"CONFIG_PACKAGE_{package}"] == "n"
+    assert data["CONFIG_KERNEL_DEBUG_INFO_BTF"] == "y"
+    assert data["CONFIG_KERNEL_BPF_EVENTS"] == "y"
 
 
 def test_lucky_is_not_preinstalled_on_n60pro() -> None:
