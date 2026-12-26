@@ -259,6 +259,32 @@ def test_pinned_sparse_feed_ignores_newer_branch_head(tmp_path: Path) -> None:
     assert not (root / "staging/upstream/packages").exists()
 
 
+def test_streamrelay_sdk_recipe_is_not_scanned_in_firmware(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    upstream = tmp_path / "upstream"
+    upstream.mkdir()
+    sdk = upstream / "openwrt"
+    sdk.mkdir()
+    (upstream / "Makefile").write_text("in-tree recipe\n")
+    (sdk / "Makefile").write_text("standalone SDK recipe\n")
+    subprocess.run(["git", "init", "--quiet", "-b", "main"], cwd=upstream, check=True)
+    subprocess.run(["git", "add", "."], cwd=upstream, check=True)
+    subprocess.run(
+        ["git", "-c", "user.email=test@example.invalid", "-c", "user.name=Test",
+         "commit", "--quiet", "-m", "two packaging recipes"], cwd=upstream, check=True
+    )
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=upstream, text=True).strip()
+    spec = next(f for f in FEED_SPECS if f.name == "streamrelay")
+    root = tmp_path / "prepared"
+    root.mkdir()
+    _clone_feed(root, replace(spec, url=upstream.as_uri(), commit=head))
+    package = root / spec.destination
+    assert [p.relative_to(package).as_posix() for p in package.rglob("Makefile")] == ["Makefile"]
+    assert (package / "Makefile").read_text() == "in-tree recipe\n"
+    assert (sdk / "Makefile").is_file()
+
+
 def test_go_compatibility_checks_reviewed_modules_only(tmp_path: Path) -> None:
     _write_go_feed(tmp_path)
     module = _write_go_package(tmp_path, "package/passwall-packages/xray-core", "1.27")

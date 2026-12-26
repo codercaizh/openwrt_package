@@ -32,6 +32,7 @@ class FeedSpec:
     source_subdir: str | None = None
     clone_destination: str | None = None
     commit: str | None = None
+    exclude_subdirs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -91,7 +92,10 @@ FEED_SPECS: tuple[FeedSpec, ...] = (
         "streamrelay",
         "https://github.com/codercaizh/streamrelay-openwrt.git",
         "package/streamrelay",
-        commit="4c708deaa91db739edd7f8138d5bb2e6b6419e22",
+        commit="8c91b73ef5546a33287805a3f774c3205de299cd",
+        # This independent SDK recipe re-registers the same packages but
+        # expects CI-generated files absent from an in-tree firmware build.
+        exclude_subdirs=("openwrt",),
     ),
     FeedSpec(
         "cloudflarespeedtest",
@@ -386,6 +390,10 @@ def _clone_feed(
                 shutil.rmtree(destination)
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(source, destination, symlinks=True)
+    for relative in feed.exclude_subdirs:
+        excluded = _feed_source_path(destination, relative)
+        if excluded.is_dir():
+            shutil.rmtree(excluded)
     return commit
 
 
