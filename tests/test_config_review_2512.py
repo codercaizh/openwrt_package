@@ -34,7 +34,7 @@ def test_360t7_preserves_filogic_profile_and_adds_monitoring() -> None:
     assert "CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_qihoo_360t7" not in data
     assert data["CONFIG_PACKAGE_luci-app-nlbwmon"] == "y"
     assert data["CONFIG_PACKAGE_luci-app-watchcat"] == "y"
-    assert data["CONFIG_PACKAGE_luci-app-passwall_INCLUDE_SingBox"] == "y"
+    assert data.get("CONFIG_PACKAGE_luci-app-passwall", "n") == "n"
 
 
 def test_reject_traversal_and_include_cycles(tmp_path: Path) -> None:
@@ -69,7 +69,7 @@ def test_web_defaults_expand_shared_device_profile() -> None:
     for device, has_amlogic in (("s905d", True), ("vplus", False)):
         packages, _ = _fragment_defaults(runtime, devices.resolve(device), catalog)
         assert "parted" in packages
-        assert "luci-app-passwall" in packages
+        assert ("luci-app-passwall" in packages) is has_amlogic
         assert ("luci-app-amlogic" in packages) is has_amlogic
 
 @pytest.mark.parametrize("device", ["360t7", "n60pro", "armv8", "s905d", "vplus", "r3g"])
@@ -157,3 +157,27 @@ def test_k2p_variants_have_distinct_catalog_keys_and_configs() -> None:
     assert router.key != ap.key
     assert "ROUTER" in router.description
     assert "AP" in ap.description
+
+
+
+def test_n1_only_bundles_xray_and_mihomo_as_proxy_engines() -> None:
+    n1 = parse_config(compose_fragment(CONFIGS / "s905d.config"))
+    for package in ("luci-app-passwall", "nikki", "luci-app-nikki", "mihomo-meta"):
+        assert n1[f"CONFIG_PACKAGE_{package}"] == "y"
+    assert n1["CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray"] == "y"
+    for option in (
+        "SingBox", "Shadowsocks_Rust_Client", "Shadowsocks_Rust_Server",
+        "ShadowsocksR_Libev_Client", "ShadowsocksR_Libev_Server",
+        "Simple_Obfs", "Hysteria", "Shadow_TLS", "NaiveProxy", "V2ray_Plugin",
+        "Xray_Plugin", "Haproxy", "SmartDNS", "Geoview",
+    ):
+        assert n1[f"CONFIG_PACKAGE_luci-app-passwall_INCLUDE_{option}"] == "n"
+
+
+@pytest.mark.parametrize("name", ["armv8", "vplus", "360t7", "r3g", "k2p-ap"])
+def test_general_firmware_profiles_do_not_add_proxy_engines(name: str) -> None:
+    config = parse_config(compose_fragment(CONFIGS / f"{name}.config"))
+    for package in ("luci-app-passwall", "nikki", "luci-app-nikki", "mihomo-meta",
+                    "sing-box", "xray-core", "shadowsocks-rust-sslocal",
+                    "shadowsocksr-libev-ssr-local", "shadowsocksr-libev-ssr-redir"):
+        assert config.get(f"CONFIG_PACKAGE_{package}", "n") == "n", (name, package)
