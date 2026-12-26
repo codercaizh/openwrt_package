@@ -13,6 +13,7 @@ from owrt_builder.feeds import (
     _clone_feed,
     _ensure_synced_feed_links,
     _remove_custom_conflicts,
+    _prepare_passwall_rust_dependencies,
     prepare_feeds_sync,
     validate_go_compatibility,
     _go_toolchain_version,
@@ -309,3 +310,68 @@ def test_plugin_repos_are_upstream_not_immortalwrt_bundled() -> None:
     assert {"nikki", "luci-app-nikki", "mihomo-meta"} <= set(CUSTOM_PACKAGE_OVERRIDES[nikki.name])
     assert selected["frp-upstream"].source_subdir == "net/frp"
     assert selected["frpc-luci-upstream"].source_subdir == "applications/luci-app-frpc"
+
+@pytest.mark.parametrize("already_cached", [False, True])
+def test_passwall_unvendored_source_prefetches_locked_dependencies(
+    tmp_path: Path, already_cached: bool
+) -> None:
+    recipe = tmp_path / "package/passwall-packages/shadowsocks-rust/Makefile"
+    recipe.parent.mkdir(parents=True)
+    include = tmp_path / "include"
+    include.mkdir()
+    (include / "rust-package.mk").write_text(
+        "CARGO_PKG_ARGS = $(if $(PKG_SKIP_DOWNLOAD),,--offline) --locked\n"
+        "CARGO_PKG_VARS = CARGO_HOME=$(CURDIR)/cargo-home\n"
+        "RUSTC_TARGET_ARCH = aarch64-unknown-linux-musl\n"
+        "define Build/Compile/Cargo\n"
+        "\t$(CARGO_PKG_VARS) $(CARGO) compile $(CARGO_PKG_ARGS)\n"
+        "endef\n"
+        "Build/Compile=$(call Build/Compile/Cargo)\n"
+    )
+    recipe.write_text(
+        "PKG_SOURCE_URL:=https://codeload.github.com/shadowsocks/shadowsocks-rust/tar.gz/v1.25.0?\n"
+        "RUST_MK_DIR=include\n"
+        "CARGO=./cargo\n"
+        "PKG_BUILD_DIR=.\n"
+        "include $(RUST_MK_DIR)/rust-package.mk\n"
+        "all:\n\t$(Build/Compile)\n"
+    )
+    cargo = tmp_path / "cargo"
+    cargo.write_text(
+        "#!/bin/sh\n"
+        "set -eu\n"
+        '[ "$CARGO_HOME" = "$PWD/cargo-home" ]\n'
+        'printf "%s\\n" "$*" >> commands\n'
+        'case "$*" in\n'
+        "  'fetch --locked --offline --target aarch64-unknown-linux-musl') test -f cached ;;\n"
+        "  'fetch --locked --target aarch64-unknown-linux-musl') touch cached ;;\n"
+        "  'compile --offline --locked') test -f cached ;;\n"
+        "  *) exit 2 ;;\n"
+        "esac\n"
+    )
+    cargo.chmod(0o755)
+    if already_cached:
+        (tmp_path / "cached").touch()
+
+    _prepare_passwall_rust_dependencies(tmp_path, None)
+    patched = recipe.read_text()
+    _prepare_passwall_rust_dependencies(tmp_path, None)
+    assert recipe.read_text() == patched
+    subprocess.run(["make", "-f", str(recipe)], cwd=tmp_path, check=True)
+    assert (tmp_path / "commands").read_text().splitlines() == [
+        "fetch --locked --offline --target aarch64-unknown-linux-musl",
+        *([] if already_cached else ["fetch --locked --target aarch64-unknown-linux-musl"]),
+        "compile --offline --locked",
+    ]
+
+
+def test_passwall_vendored_recipe_is_left_untouched(tmp_path: Path) -> None:
+    recipe = tmp_path / "package/passwall-packages/shadowsocks-rust/Makefile"
+    recipe.parent.mkdir(parents=True)
+    helper = tmp_path / "include/rust-package.mk"
+    helper.parent.mkdir()
+    helper.write_text("CARGO_PKG_ARGS = --offline\n")
+    vendored = "PKG_SOURCE_PROTO:=cargo-vendor-github\n"
+    recipe.write_text(vendored)
+    _prepare_passwall_rust_dependencies(tmp_path, None)
+    assert recipe.read_text() == vendored

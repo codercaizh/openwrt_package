@@ -88,6 +88,12 @@ FEED_SPECS: tuple[FeedSpec, ...] = (
     FeedSpec("kenzo", "https://github.com/kenzok8/openwrt-packages.git", "package/kenzo"),
     FeedSpec("rtp2httpd", "https://github.com/stackia/rtp2httpd.git", "package/rtp2httpd"),
     FeedSpec(
+        "streamrelay",
+        "https://github.com/codercaizh/streamrelay-openwrt.git",
+        "package/streamrelay",
+        commit="4c708deaa91db739edd7f8138d5bb2e6b6419e22",
+    ),
+    FeedSpec(
         "cloudflarespeedtest",
         "https://github.com/stevenjoezhang/luci-app-cloudflarespeedtest.git",
         "package/luci-app-cloudflarespeedtest",
@@ -566,6 +572,43 @@ def validate_go_compatibility(
     return GoCompatibilityReport(toolchain=toolchain, modules=modules)
 
 
+_RUST_PREFETCH_MARKER = "# openwrt_package: locked Cargo prefetch for Passwall source tarball"
+_RUST_PREFETCH_HOOK = r"""# openwrt_package: locked Cargo prefetch for Passwall source tarball
+# ImmortalWrt compiles Rust packages offline. This upstream tarball is not vendored.
+define Build/Compile
+	+cd "$(PKG_BUILD_DIR)" && \
+		($(CARGO_PKG_VARS) $(CARGO) fetch --locked --offline --target $(RUSTC_TARGET_ARCH) >/dev/null 2>&1 || \
+		 $(CARGO_PKG_VARS) $(CARGO) fetch --locked --target $(RUSTC_TARGET_ARCH))
+	$(call Build/Compile/Cargo)
+endef
+"""
+
+
+def _prepare_passwall_rust_dependencies(
+    root: Path, status: StatusCallback | None
+) -> None:
+    """Leave the offline compile intact, populating only this package's cache."""
+    helper = root / "include/rust-package.mk"
+    recipe = root / "package/passwall-packages/shadowsocks-rust/Makefile"
+    if not helper.is_file() or not recipe.is_file():
+        return
+    if not re.search(r"(?m)^CARGO_PKG_ARGS\s*[:+?]?=.*--offline", helper.read_text(encoding="utf-8")):
+        return
+
+    original = recipe.read_text(encoding="utf-8")
+    if (
+        _RUST_PREFETCH_MARKER in original
+        or re.search(r"(?m)^(?:define\s+Build/Compile\s*$|PKG_SOURCE_PROTO\s*[:+?]?=.*cargo-vendor)", original)
+        or not re.search(r"(?m)^PKG_SOURCE_URL\s*[:+?]?=\s*https://codeload\.github\.com/shadowsocks/shadowsocks-rust/", original)
+    ):
+        return
+    include = "include $(RUST_MK_DIR)/rust-package.mk\n"
+    if original.count(include) != 1:
+        raise FeedError("unexpected Passwall shadowsocks-rust Makefile: missing Rust helper include")
+    recipe.write_text(original.replace(include, include + "\n" + _RUST_PREFETCH_HOOK, 1), encoding="utf-8")
+    _emit(status, "feed", "prepared locked Cargo prefetch for Passwall shadowsocks-rust")
+
+
 def _remove_core_passwall(source_root: Path, status: StatusCallback | None) -> None:
     net_dir = source_root / "feeds/packages/net"
     removed: list[str] = []
@@ -832,6 +875,7 @@ def prepare_feeds_sync(
                 except OSError:
                     break
                 parent = parent.parent
+        _prepare_passwall_rust_dependencies(root, status)
         _remove_core_passwall(root, status)
         if require_native:
             _native_feed_install(root, status=status, runner=runner)
