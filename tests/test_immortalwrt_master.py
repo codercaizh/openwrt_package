@@ -34,11 +34,24 @@ def test_pushbot_in_arm_and_router_configs() -> None:
         assert "CONFIG_PACKAGE_luci-app-pushbot=y" in config
 
 
-def test_passwall_firewall_mode_on_other_profiles() -> None:
-    for name in ("armv8", "360t7"):
-        config = (ROOT / "configs" / f"{name}.config").read_text()
-        assert "CONFIG_PACKAGE_luci-app-passwall_Nftables_Transparent_Proxy=y" in config
-        assert "CONFIG_PACKAGE_luci-app-passwall_Iptables_Transparent_Proxy=y" not in config
+def test_passwall_firewall_mode_matches_device_profiles() -> None:
+    from owrt_builder.configuration import compose_fragment, parse_config
+
+    passwall = "CONFIG_PACKAGE_luci-app-passwall"
+    nftables = f"{passwall}_Nftables_Transparent_Proxy"
+    iptables = f"{passwall}_Iptables_Transparent_Proxy"
+
+    for name in ("360t7", "vplus", "k2p", "s905d"):
+        config = parse_config(compose_fragment(ROOT / "configs" / f"{name}.config"))
+        assert config.get(passwall) == "y", name
+        assert config.get(nftables) == "y", name
+        assert config.get(iptables) != "y", name
+
+    for name in ("armv8", "n60pro", "k2p-ap", "r3g"):
+        config = parse_config(compose_fragment(ROOT / "configs" / f"{name}.config"))
+        assert config.get(passwall) in (None, "n"), name
+        assert config.get(nftables) not in ("y", "m"), name
+        assert config.get(iptables) not in ("y", "m"), name
 
 
 def test_n60pro_bundles_nikki_without_optional_proxy_packages() -> None:
