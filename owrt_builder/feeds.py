@@ -92,7 +92,7 @@ FEED_SPECS: tuple[FeedSpec, ...] = (
         "streamrelay",
         "https://github.com/codercaizh/streamrelay-openwrt.git",
         "package/streamrelay",
-        commit="8c91b73ef5546a33287805a3f774c3205de299cd",
+        commit="785ed6c8a0f2b9fccf84ccd138650fa3af2b609c",
         # This independent SDK recipe re-registers the same packages but
         # expects CI-generated files absent from an in-tree firmware build.
         exclude_subdirs=("openwrt",),
